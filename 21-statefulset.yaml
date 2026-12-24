@@ -1,5 +1,4 @@
-# Headless Service: provides DNS records for StatefulSet Pods.
-# Because clusterIP is None, this Service is not assigned a ClusterIP.
+# headless service
 apiVersion: v1
 kind: Service
 metadata:
@@ -9,16 +8,13 @@ metadata:
     purpose: stateful-demo
 spec:
   ports:
-  - port: 80 # Port exposed by the Service.
-    name: web # Named port used by the StatefulSet container.
-  # No virtual IP: DNS returns the individual Pod IP addresses.
+  - port: 80
+    name: web
   clusterIP: None
-  # Select Pods that have both labels.
   selector:
     app: nginx
     purpose: stateful-demo
 ---
-# Normal Service: exposes nginx with a ClusterIP and load-balances traffic.
 apiVersion: v1
 kind: Service
 metadata:
@@ -28,50 +24,45 @@ metadata:
     purpose: stateful-demo
 spec:
   ports:
-  - port: 80 # Port exposed by this Service.
-    name: web # Named port.
-  # Send traffic to Pods matching both labels.
+  - port: 80
+    name: web
   selector:
     app: nginx
     purpose: stateful-demo
 ---
-# StatefulSet: creates stable, ordered nginx Pods such as nginx-0 and nginx-1.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: nginx
 spec:
-  # These labels must match template.metadata.labels below.
   selector:
     matchLabels:
       app: nginx
       purpose: stateful-demo # has to match .spec.template.metadata.labels
   serviceName: "nginx-headless" # this should be head less service name
-  replicas: 2 # by default is 1
+  replicas: 3 # by default is 1
   template:
     metadata:
       labels:
         app: nginx
-        purpose: stateful-demo
+        purpose: stateful-demo # has to match .spec.selector.matchLabels
     spec:
       containers:
       - name: nginx
         image: nginx
         ports:
-        # nginx listens on port 80 in the container.
         - containerPort: 80
           name: web
         volumeMounts:
-        # Mount this Pod's www storage at the nginx HTML directory.
         - name: www
           mountPath: /usr/share/nginx/html
-  # PVC template: create one separate PersistentVolumeClaim per StatefulSet Pod.
+  # This is PVC
   volumeClaimTemplates:
   - metadata:
       name: www
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      storageClassName: "gp2"
+      storageClassName: "roboshop-ebs"
       resources:
         requests:
           storage: 1Gi
